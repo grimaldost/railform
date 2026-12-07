@@ -5,6 +5,8 @@ All notable changes to this project are recorded here, in the
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-07
+
 ### Fixed
 
 - `railform arm` run in a linked git worktree now warns when the main checkout has no hooks
