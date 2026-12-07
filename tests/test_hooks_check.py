@@ -541,6 +541,99 @@ def test_arm_in_a_git_worktree_arms_the_main_clone(
     assert check(capsys, '--armed')[:2] == (0, 'railform-verdict: hooks-check pass ok')
 
 
+IDENTITY = ('-c', 'user.name=alice', '-c', 'user.email=alice@example.com')
+
+
+def linked_worktree(
+    repo: Path, tmp_path_factory: pytest.TempPathFactory, *, main_has_hooks: bool
+) -> Path:
+    """A linked worktree on a branch that commits the hooks directory, the adoption's own;
+    `main_has_hooks` says whether the main checkout has the directory committed as well."""
+    write_config(repo, f"[project]{NL}type = 'python-scripts'{NL}")
+    if main_has_hooks:
+        put_all(repo)
+    git(repo, 'add', '--', 'railform.toml')
+    git(repo, *IDENTITY, 'commit', '-qm', 'x')
+    linked = tmp_path_factory.mktemp('linked') / 'tree'
+    git(repo, 'worktree', 'add', '-q', '-b', 'adopt', str(linked))
+    if not main_has_hooks:
+        put_all(linked)
+        git(linked, *IDENTITY, 'commit', '-qm', 'ci: adopt the rails')
+    return linked
+
+
+def test_arm_in_a_linked_worktree_warns_when_the_main_checkout_lacks_the_hooks_directory(
+    scratch_repo: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    linked = linked_worktree(scratch_repo, tmp_path_factory, main_has_hooks=False)
+    monkeypatch.chdir(linked)
+    code, line, out = check(capsys, verb='arm')
+    assert (code, line) == (0, 'railform-verdict: arm pass ok')
+    warnings = [row for row in out.splitlines() if 'warning:' in row]
+    assert len(warnings) == 1
+    assert 'main checkout' in warnings[0]
+    assert '.githooks' in warnings[0]
+    assert config_value(scratch_repo) == '.githooks'
+
+
+def test_arm_in_a_linked_worktree_is_silent_when_the_main_checkout_has_the_hooks_directory(
+    scratch_repo: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    linked = linked_worktree(scratch_repo, tmp_path_factory, main_has_hooks=True)
+    monkeypatch.chdir(linked)
+    code, line, out = check(capsys, verb='arm')
+    assert (code, line) == (0, 'railform-verdict: arm pass ok')
+    assert 'warning' not in out
+
+
+def test_arm_in_a_linked_worktree_is_silent_when_the_main_checkout_has_an_untracked_directory(
+    scratch_repo: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # git resolves a relative core.hooksPath against the main checkout's working tree on disk, so
+    # an untracked directory there does run its hooks: the test is on disk, not at its HEAD.
+    linked = linked_worktree(scratch_repo, tmp_path_factory, main_has_hooks=False)
+    put(scratch_repo, '.githooks/pre-commit', expected_wrapper('pre-commit'), track=False)
+    monkeypatch.chdir(linked)
+    code, line, out = check(capsys, verb='arm')
+    assert (code, line) == (0, 'railform-verdict: arm pass ok')
+    assert 'warning' not in out
+
+
+def test_arm_in_the_main_checkout_is_silent_without_a_hooks_directory(
+    scratch_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_config(scratch_repo, f"[project]{NL}type = 'python-scripts'{NL}")
+    code, line, out = check(capsys, verb='arm')
+    assert (code, line) == (0, 'railform-verdict: arm pass ok')
+    assert 'warning' not in out
+
+
+def test_arm_in_a_linked_worktree_of_an_unborn_main_checkout_still_arms(
+    scratch_repo: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The main checkout has no commit yet, and the linked worktree is an orphan branch. The check
+    # is on disk, so it answers here as anywhere else; only the exit and the verdict are asserted.
+    linked = tmp_path_factory.mktemp('linked') / 'tree'
+    git(scratch_repo, 'worktree', 'add', '-q', '--orphan', '-b', 'adopt', str(linked))
+    write_config(linked, f"[project]{NL}type = 'python-scripts'{NL}")
+    put_all(linked)
+    monkeypatch.chdir(linked)
+    code, line, _ = check(capsys, verb='arm')
+    assert (code, line) == (0, 'railform-verdict: arm pass ok')
+
+
 def test_armed_in_a_linked_worktree_says_to_arm_from_the_main_checkout(
     scratch_repo: Path,
     tmp_path_factory: pytest.TempPathFactory,
