@@ -2,15 +2,18 @@
 
 Development-rails spec, §5; interface contract, section 7. It sets `core.hooksPath` to
 `hooks.dir` in the clone's local configuration, for a person to run once in each clone;
-worktrees share the clone's configuration. `railform hooks-check --armed` reads the same value.
+worktrees share the clone's configuration, so a worktree whose adoption is not merged yet points
+the main checkout at a hooks directory it may not have; `arm` says so in a warning.
+`railform hooks-check --armed` reads the same value.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from railform import frame as frame_module
-from railform.hooks_check import CONFIG_ERRORS, GitError, git
+from railform.hooks_check import CONFIG_ERRORS, GitError, git, is_linked_worktree
 from railform.verdict import Verdict
 from railform.wrapper import hooks_dir
 
@@ -24,6 +27,35 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.description = "Set core.hooksPath to hooks.dir in this clone's local git configuration."
 
 
+def main_checkout(root: Path) -> Path | None:
+    """The main checkout of the clone `root` belongs to: the first entry of `git worktree list`.
+    None when git cannot say, the entry is bare or its path is quoted: the caller adds nothing."""
+    done = git(root, 'worktree', 'list', '--porcelain')
+    if done.returncode != 0:
+        return None
+    first = done.stdout.decode('utf-8', 'replace').split('\n\n', 1)[0].splitlines()
+    if not first or not first[0].startswith('worktree ') or 'bare' in first:
+        return None
+    path = first[0].removeprefix('worktree ')
+    return None if path.startswith('"') else Path(path)
+
+
+def missing_hooks_warning(root: Path, directory: str) -> str | None:
+    """The warning for a linked worktree whose main checkout has no `directory` on disk, or None.
+
+    The test is on disk, not at the checkout's HEAD: git resolves a relative `core.hooksPath`
+    against the checkout's working tree, so an untracked directory there runs its hooks."""
+    if not is_linked_worktree(root):
+        return None
+    main = main_checkout(root)
+    if main is None or (main / directory).is_dir():
+        return None
+    return (
+        f'warning: the main checkout has no {directory} directory, so git runs no hook there'
+        ' until the adoption is merged'
+    )
+
+
 def run(args: argparse.Namespace) -> Verdict:
     del args
     try:
@@ -35,4 +67,9 @@ def run(args: argparse.Namespace) -> Verdict:
             raise GitError(f'git config failed: {detail}')
     except (*CONFIG_ERRORS, GitError) as exc:
         return Verdict.usage(VERB, f'{VERB}: {exc}')
-    return Verdict.ok(VERB, (f'core.hooksPath is now {directory}',))
+    findings = (f'core.hooksPath is now {directory}',)
+    try:
+        warning = missing_hooks_warning(root, directory)
+    except GitError:  # the configuration is written: a probe that cannot answer adds nothing
+        warning = None
+    return Verdict.ok(VERB, (*findings, warning) if warning else findings)

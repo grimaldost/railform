@@ -242,7 +242,9 @@ application-control policy may refuse to launch.
 - `railform hooks-check --armed` also fails unless `git config core.hooksPath` equals `hooks.dir`
   (`not-armed`).
 - `railform arm` sets `core.hooksPath` to `hooks.dir` in the clone's local configuration. Run it
-  once in each clone; worktrees share the clone's configuration.
+  once in each clone; worktrees share the clone's configuration. Run in a linked worktree
+  whose main checkout has no `hooks.dir` directory on disk yet, it still arms and exits 0, with
+  a `warning:` finding that git runs no hook in the main checkout until the adoption merges.
 - A frame whose `hooks.wrapper` pins a requirement to no version (the `{hooks.pre_commit_version}`
   placeholder with `hooks.pre_commit_version` empty) is a configuration error, exit 2.
 

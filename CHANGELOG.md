@@ -7,6 +7,14 @@ All notable changes to this project are recorded here, in the
 
 ### Fixed
 
+- `railform arm` run in a linked git worktree now warns when the main checkout has no hooks
+  directory on disk. `core.hooksPath` is shared by every worktree of a clone, so arming from a
+  worktree whose adoption is not merged yet pointed the main checkout at a missing directory, where
+  git runs no hook and says nothing, and a commit there could go unsigned. The verb still arms and
+  exits 0 (`arm pass ok`); the extra finding starts with `warning:` and names the main checkout and
+  the hooks directory. The check is on disk, not at the checkout's `HEAD`, because git resolves a
+  relative `core.hooksPath` against the working tree; a probe that cannot answer adds no warning.
+  Row T10b of the 2026-12-06 backlog round.
 - `railform adopt` run in a linked git worktree no longer tells you to arm that clone from there.
   `core.hooksPath` is shared by every worktree of a clone, so arming from the adoption's worktree
   pointed the main checkout, which has no `.githooks` until the adoption merges, at a missing
