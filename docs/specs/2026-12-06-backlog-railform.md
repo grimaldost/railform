@@ -13,7 +13,8 @@
   `[Unreleased]`, followed by the annotated release tag. This spec and its pre-mortem files
   (`docs/specs/2026-12-06-backlog-railform.premortem.md` for round 1,
   `docs/specs/2026-12-06-backlog-railform.premortem-r2.md` for round 2,
-  `docs/specs/2026-12-06-backlog-railform.premortem-r3.md` for round 3, and any later round's file)
+  `docs/specs/2026-12-06-backlog-railform.premortem-r3.md` for round 3,
+  `docs/specs/2026-12-06-backlog-railform.premortem-r4.md` for round 4, and any later round's file)
   land in railform through PR01: the series base is this branch, so PR01's diff carries them. They
   pass `railform private-refs`, which sees home-directory paths only, and were read by hand for
   quoted owner words and private names; the one owner quote in the round-1 file was replaced by an
@@ -124,8 +125,11 @@ does not have, and a release carries that fix, with the merged `[Unreleased]` fi
   gate-only file (no PR, branch or path tables, so `convoy run` cannot drive it) with the same
   checks plus both oracles; PR02 is built outside `convoy run`, by a build-phase agent briefed
   with `prompts/PR02.md`, and judged by
-  `convoy gate --json --workspace <release worktree> series-release.toml`. The
-  implementer does not author or edit the oracles. The build phase runs the gate through convoy's
+  `convoy gate --json --workspace <release worktree> series-release.toml`, with no `--phase`:
+  its checks declare none, and convoy refuses a phase tag that no check declares (usage, exit 3).
+  The supervising session runs that gate after the PR02 agent stops; the agent runs only the
+  repository gate list in `prompts/PR02.md` and never convoy's gate, so the oracles stay held out.
+  The implementer does not author or edit the oracles. The build phase runs the gate through convoy's
   CLI (`convoy gate --json`), or the suite on the lab runner, and not through the MCP tool
   `convoy_gate`, whose client idle timeout (1800 s) killed the base run below.
 - **For this spec:** `keel check-ready docs/specs/2026-12-06-backlog-railform.md`.
@@ -269,7 +273,16 @@ commit, and the tag-watch run of that push ends with `railform-verdict: release-
 | PR02 | §2 | yes |
 
 PR02 depends on PR01 having merged on GitHub (§2, "Order on GitHub"). If PR01 is dropped, PR02
-still ships the two merged fixes as 0.4.1.
+still ships the two merged fixes as 0.4.1: the supervising session then removes the `oracle-pr01`
+check from `series-release.toml` and re-runs `convoy validate` on it before gating PR02, since
+that check is red on any tree without §1's warning.
+
+Before pushing PR01, the supervising session runs `uv run --frozen railform commit-range
+origin/main...HEAD` on its branch. convoy commits anything a spawn left uncommitted under a
+subject that starts with `PR01:` or `PR01-fix-N:`, which is not a Conventional Commit; the
+supervising session rewords any such commit (subjects only) and then re-runs
+`convoy gate --json --phase pr01` on the branch, so the commits that are pushed are the ones the
+gate judged. `prompts/PR01.md` asks the implementer to leave the tree clean.
 
 PR01 is opened and merged by the supervising session under the same merge rules as §2: every
 check green, including the pull-request-only CI jobs that the local series gate does not run
@@ -309,7 +322,8 @@ passed, 15 skipped, exit 0. After the pre-mortem fold the series file was cut to
 the two oracles were re-run alone on the base; their rows below are from that re-run, and the
 oracle-pr02 row from the second re-run after the round-2 fold added its ninth test. After the
 round-3 fold the series file was split in two (Gate commands); the checks and oracles did not
-change, so the rows stand. Every later certification edit is committed on this branch before
+change, so the rows stand. The round-4 fold changed only comments and prompts, so they still
+stand. Every later certification edit is committed on this branch before
 `convoy run`, with `spec_sha256` re-pinned in both series files and `convoy validate` re-run on
 both, so the spec PR01 carries is the certified one.
 
@@ -331,15 +345,21 @@ lock and date checks that read the current 0.4.0 values consistently.
 
 ## Pre-mortem certification
 
-- **Reviewer:** `pre-mortem-review` agent, blind, round 3 (re-gate; DESIGN plus SERIES pass)
-- **Verdict:** NEEDS-REVISION
+- **Reviewer:** `pre-mortem-review` agent, blind, round 4 (re-gate; DESIGN plus SERIES pass)
+- **Verdict:** CONDITIONAL-CERTIFY
 - **Verdict source:** blind-round
 - **Base:** 0e5e7f96c3798c7c2a510ce26e9a748443de8b7b
-- **Certification artifact:** docs/specs/2026-12-06-backlog-railform.premortem-r3.md
+- **Certification artifact:** docs/specs/2026-12-06-backlog-railform.premortem-r4.md
 - **Date:** 2026-12-06
 - **Reviewed against:** keel 0.25.1 pre-mortem directive; railform `origin/main` 0e5e7f9
 - **Earlier rounds:** round 1, NEEDS-REVISION, docs/specs/2026-12-06-backlog-railform.premortem.md;
-  round 2, NEEDS-REVISION, docs/specs/2026-12-06-backlog-railform.premortem-r2.md
+  round 2, NEEDS-REVISION, docs/specs/2026-12-06-backlog-railform.premortem-r2.md; round 3,
+  NEEDS-REVISION, docs/specs/2026-12-06-backlog-railform.premortem-r3.md
+- **Conditions:** round 4 set three conditions, C1 (FM-27), C2 (FM-28) and C3 (FM-29), and two
+  advisories (FM-30, FM-31). No operator is named: the conditions were folded as findings instead,
+  as the ledger shows, and C2 lies outside this repository with the supervising session. The
+  round-4 verdict covers the spec it read (7194181); a blind pass over this fold is still owed
+  before the series is dispatched.
 - **Post-fold coherence:** re-read after the fold. Taking T11a out removed the old second section, so the old
   third section is now §2 and the old PR03 is PR02; the version is fixed at 0.4.1, the branch at
   `release/0.4.1`, and the entry count in §2 item 2 is three. Goal, Non-goals, Invariants,
@@ -349,7 +369,8 @@ lock and date checks that read the current 0.4.0 values consistently.
   FM-6 took T11a out of the series; FM-13's version rule became a fixed 0.4.1; the rest are folded
   as the ledger shows. Round 2, 7 findings (2 MAJOR, 5 MINOR), FM-16 to FM-22, all folded; no
   section left the series. Round 3, 4 findings (1 MAJOR, 3 MINOR), FM-23 to FM-26, all folded; no
-  section left the series. The round-3 verdict stands until a round-4 blind pass reads this fold.
+  section left the series. Round 4, 5 findings (5 MINOR), FM-27 to FM-31, all folded (FM-28 by
+  hand-back, outside the spec); no section left the series.
 - **Round-2 fold coherence:** re-read after the fold. The re-date rule (§2, PR02.md), the PR01
   merge rule (manifest note, numbered-sections preamble, PR01.md), the tag actor (§2, PR02.md), the
   unborn-main case (§1, PR01.md) and the oracle-pr02 count (§2, base-gate table) now say the same
@@ -360,40 +381,50 @@ lock and date checks that read the current 0.4.0 values consistently.
   appear. The build plan outside this repository copies values from this spec and the series
   files (oracle counts, the pinned hash, PR01's file list); the supervising session refreshes it
   from them after each fold, and this spec and the series files win where they differ.
+- **Round-4 fold coherence:** re-read after the fold. Who runs the release gate and with which
+  flags (Gate commands, both series-file comments, PR02.md), the dropped-PR01 path (manifest note,
+  `series-release.toml`), and the sweep-commit check and the clean-tree rule (manifest note,
+  PR01.md) now say the same thing everywhere they appear; no `--phase pr02` is left in the spec's
+  instructions, the series files or the prompts, only in the ledger's history of round 1.
 
 ### Fold ledger
 
 | Finding | Target section | artifact:line | Confirmed | Sibling sweep |
 |---|---|---|---|---|
-| FM-1 | §1 | `docs/specs/2026-12-06-backlog-railform.md:182` `whose text starts with` | the literal words `warning:`, `main checkout` and the hooks.dir value on one line are now required in §1 and in PR01.md; oracle-pr01 test 1 now picks the `warning:` line and checks both words on it | `grep -n "main worktree"` over the spec, prompts and oracles: only the two sentences that forbid it |
-| FM-2 | §2 | `docs/specs/2026-12-06-backlog-railform.md:258` `holds exactly three commits whose subjects start` | oracle-pr02 (was pr03) gains two tests, three commits on origin/main..HEAD with the subjects in order, and the `release:` commit touching only CHANGELOG.md, pyproject.toml, uv.lock; red on the base (5 failed, 3 passed); Enforcement status row rewritten | Enforcement status table and PR02.md item 2 read again; both now say the same |
-| FM-3 | §2 | `docs/specs/2026-12-06-backlog-railform.md:229` `Order on GitHub.` | paragraph added: cut from fresh origin/main after PR01 merged, never from the integration branch; PR02.md opens with the same; series.toml comment says to gate this branch with `convoy gate --phase pr02` | Numbered sections preamble rewritten to the same order |
+| FM-1 | §1 | `docs/specs/2026-12-06-backlog-railform.md:186` `whose text starts with` | the literal words `warning:`, `main checkout` and the hooks.dir value on one line are now required in §1 and in PR01.md; oracle-pr01 test 1 now picks the `warning:` line and checks both words on it | `grep -n "main worktree"` over the spec, prompts and oracles: only the two sentences that forbid it |
+| FM-2 | §2 | `docs/specs/2026-12-06-backlog-railform.md:262` `holds exactly three commits whose subjects start` | oracle-pr02 (was pr03) gains two tests, three commits on origin/main..HEAD with the subjects in order, and the `release:` commit touching only CHANGELOG.md, pyproject.toml, uv.lock; red on the base (5 failed, 3 passed); Enforcement status row rewritten | Enforcement status table and PR02.md item 2 read again; both now say the same |
+| FM-3 | §2 | `docs/specs/2026-12-06-backlog-railform.md:233` `Order on GitHub.` | paragraph added: cut from fresh origin/main after PR01 merged, never from the integration branch; PR02.md opens with the same; series.toml comment said to gate this branch with `convoy gate --phase pr02` (superseded by the round-3 split and FM-27: the release gate is `series-release.toml` with no `--phase`) | Numbered sections preamble rewritten to the same order |
 | FM-4 | Output artifact(s) | `docs/specs/2026-12-06-backlog-railform.md:13` `This spec and its pre-mortem file` | decided: the spec and its pre-mortem file land through PR01; the pre-mortem file uses a placeholder for the series folder and names no machine path | `uv run --frozen railform private-refs` on the worktree after the fold: pass |
-| FM-5 | Context | `docs/specs/2026-12-06-backlog-railform.md:72` `2 reports across arcs). Planned in` | not folded as a fix: confirmed at src/railform/version_sites.py:304 (a single voting site agrees with itself); T11a leaves the series and the class question goes to the owner | grep -n over the spec, prompts, oracles and series.toml for 0.5.0, PR03, pr03, require-sites, nothing-judged and the version placeholder: only the left-out T11a bullet names the flag |
-| FM-6 | Context | `docs/specs/2026-12-06-backlog-railform.md:76` `the same standing as` | confirmed by grep of the 2026-11-17 triage: the T11a row names the flag only as an example and Owner decisions item 4 names neither flag nor code; T8a's rule applied, T11a left out, old PR02 prompt and oracle moved to the series folder's excluded/ | grep -n over the spec, prompts, oracles and series.toml for 0.5.0, PR03, pr03, require-sites, nothing-judged and the version placeholder: only the left-out T11a bullet names the flag |
-| FM-7 | §1 | `docs/specs/2026-12-06-backlog-railform.md:187` `A probe that cannot answer` | sentence added to §1 and PR01.md; the in-repository test now holds the unborn-main case | none |
-| FM-8 | §1 | `docs/specs/2026-12-06-backlog-railform.md:185` `The test is on disk because git resolves` | predicate switched from the tree at HEAD to the directory on disk, with the reason; oracle-pr01 gains the untracked-directory case (green on the base, as the base never warns) | `grep -n "at its HEAD"` over the spec, prompts and oracles: none left (oracle docstring changed) |
-| FM-9 | PR ↔ section manifest | `docs/specs/2026-12-06-backlog-railform.md:271` `PR02 depends on PR01 having merged on GitHub` | with T11a out the dependency is PR02 on PR01 alone; series.toml branch is release/0.4.1 | grep -n over the spec, prompts, oracles and series.toml for 0.5.0, PR03, pr03, require-sites, nothing-judged and the version placeholder: only the left-out T11a bullet names the flag |
-| FM-10 | Gate commands | `docs/specs/2026-12-06-backlog-railform.md:128` `The build phase runs the gate through` | Gate commands and both prompts now name the CLI `convoy gate --json` or the lab runner | none |
-| FM-11 | Series gate on the base | `docs/specs/2026-12-06-backlog-railform.md:308` `After the pre-mortem fold the series file was cut to two sections` | spec re-committed on the base branch, spec_sha256 re-pinned in series.toml, convoy dry run re-run (see the commit) | none |
-| FM-12 | §2 | `docs/specs/2026-12-06-backlog-railform.md:241` `the heading and the two workflow dates are re-dated` | merge only with every check green, bare merge command, never the admin flag, stop and hand to the owner if protection blocks, re-date before the merge; the same in PR02.md | none |
-| FM-13 | §2 | `docs/specs/2026-12-06-backlog-railform.md:211` `The version is 0.4.1: every entry in the` | version fixed at 0.4.1 (T11a out), oracle requires 0.4.1 and no Added subsection; oracle docstring now says the lock and date checks stay green on the base | grep -n over the spec, prompts, oracles and series.toml for 0.5.0, PR03, pr03, require-sites, nothing-judged and the version placeholder: only the left-out T11a bullet names the flag |
-| FM-14 | §2 | `docs/specs/2026-12-06-backlog-railform.md:224` `both lines of` | item 3 names both lines of the release sentence; oracle-pr02 now requires the tag `v0.4.1` in that sentence and bans the prose `v0.4.0` form | `grep -n "v0.4.0"` over README.md and docs/adopting.md: lines 11, 21, 52, 105, 235; 105 is history and stays |
-| FM-15 | Definition of Done | `docs/specs/2026-12-06-backlog-railform.md:297` `Outside this series: the supervising session records` | DoD line added; Non-goals say the triage tables are the supervising session's | none |
-| FM-16 | §2 | `docs/specs/2026-12-06-backlog-railform.md:242` `rewriting the three commits in place` | re-date by rewriting the three commits in place, a fourth commit never added; the same in PR02.md | `grep -n "re-date"` over the spec and prompts: §2 and PR02.md only, both rewritten |
-| FM-17 | Output artifact(s) | `docs/specs/2026-12-06-backlog-railform.md:19` `quoted owner words and private names` | the owner quote at premortem.md:106 replaced by an English paraphrase, annotated in place, by amending the unpushed round-1 fold commit (7f1c8c8 became 67728da); the header no longer rests on private-refs alone | `git log -p origin/main..HEAD` searched for the quoted words and accented Portuguese: none left; the round-2 file names no owner words |
-| FM-18 | PR ↔ section manifest | `docs/specs/2026-12-06-backlog-railform.md:274` `PR01 is opened and merged by the supervising session` | manifest note with the merge rules and the PR-only CI jobs; preamble and PR01.md name the actor | none |
-| FM-19 | §2 | `docs/specs/2026-12-06-backlog-railform.md:246` `whether the build phase or the owner merged, the supervising session` | the supervising session lays and pushes the tag after any merge; the heading date stays after an owner merge; the same in PR02.md | none |
-| FM-20 | §1 | `docs/specs/2026-12-06-backlog-railform.md:189` `An unborn branch in the main checkout is not such a case` | unborn dropped from the cannot-answer list in §1 and PR01.md; the unborn-main in-repo test asserts exit 0 and the pass verdict only; hook resolution on an unborn branch observed in a scratch clone | `grep -n "unborn"` over the spec, prompts and oracles: §1 and PR01.md only |
-| FM-21 | Series gate on the base | `docs/specs/2026-12-06-backlog-railform.md:312` `Every later` | round-2 file named in Output artifact(s) and committed with this fold on the base branch; spec_sha256 re-pinned and `convoy validate` re-run; the rule stated for every later certification edit | the plan's PR01 file list is the supervising session's to update (named in the hand-back) |
-| FM-22 | §2 | `docs/specs/2026-12-06-backlog-railform.md:254` `every entry that was under` | oracle-pr02 gains a ninth test: every `[Unreleased]` entry at the merge base is in the 0.4.1 section; red on the base (6 failed, 3 passed); in a scratch release, green with the entries moved and red with one dropped while the emptiness test stays green | §2 acceptance and the base-gate row updated |
-| FM-23 | Gate commands | `docs/specs/2026-12-06-backlog-railform.md:121` `folder holds two files, because` | confirmed: `convoy run --help` (0.18.2) lists no PR selector. The series file now declares PR01 alone with `oracle-pr01` on phase `pr01`; a new gate-only `series-release.toml` holds the seven suite checks and both oracles. Deviation from the smallest fix, listed for veto: the gate-only file carries no PR02 entry, because convoy reads a file with `prs`, `[branches]`, `[paths]` or `[review]` as an orchestration series (convoy `interface/cli.py`, `_SERIES_ONLY_TABLES`), which would make it runnable again; its checks carry no phases, so the gate runs all of them with or without `--phase pr02`. PR02 is dispatched by the build phase outside `convoy run`. Both files pinned to this fold and validated | manifest note, base-gate paragraph, PR01.md and PR02.md name the two files; `grep -n "series.toml\|series file"` over the spec and prompts |
-| FM-24 | §2 | `docs/specs/2026-12-06-backlog-railform.md:233` `The pull request is titled` | confirmed: `gh api repos/grimaldost/railform` reports squash, rebase and merge commits all allowed. Release PR titled `release: 0.4.1`; every owner hand-off asks for a merge commit, not a squash or a rebase, with the reason; after an owner merge of PR01 the supervising session resumes and cuts the release, whose day is the day of the cut | the manifest note (PR01) and PR01.md and PR02.md Rules carry the same hand-off |
-| FM-25 | Pre-mortem certification | `docs/specs/2026-12-06-backlog-railform.md:360` `The build plan outside this repository copies` | advisory, outside the spec: the plan is the supervising session's; the spec now says the spec and series files win and the supervising session refreshes the plan after each fold; the current values (9 tests, 6 failed and 3 passed, the new pin, PR01's three pre-mortem files) are handed back | none |
+| FM-5 | Context | `docs/specs/2026-12-06-backlog-railform.md:73` `2 reports across arcs). Planned in` | not folded as a fix: confirmed at src/railform/version_sites.py:304 (a single voting site agrees with itself); T11a leaves the series and the class question goes to the owner | grep -n over the spec, prompts, oracles and series.toml for 0.5.0, PR03, pr03, require-sites, nothing-judged and the version placeholder: only the left-out T11a bullet names the flag |
+| FM-6 | Context | `docs/specs/2026-12-06-backlog-railform.md:77` `the same standing as` | confirmed by grep of the 2026-11-17 triage: the T11a row names the flag only as an example and Owner decisions item 4 names neither flag nor code; T8a's rule applied, T11a left out, old PR02 prompt and oracle moved to the series folder's excluded/ | grep -n over the spec, prompts, oracles and series.toml for 0.5.0, PR03, pr03, require-sites, nothing-judged and the version placeholder: only the left-out T11a bullet names the flag |
+| FM-7 | §1 | `docs/specs/2026-12-06-backlog-railform.md:191` `A probe that cannot answer` | sentence added to §1 and PR01.md; the in-repository test now holds the unborn-main case | none |
+| FM-8 | §1 | `docs/specs/2026-12-06-backlog-railform.md:189` `The test is on disk because git resolves` | predicate switched from the tree at HEAD to the directory on disk, with the reason; oracle-pr01 gains the untracked-directory case (green on the base, as the base never warns) | `grep -n "at its HEAD"` over the spec, prompts and oracles: none left (oracle docstring changed) |
+| FM-9 | PR ↔ section manifest | `docs/specs/2026-12-06-backlog-railform.md:275` `PR02 depends on PR01 having merged on GitHub` | with T11a out the dependency is PR02 on PR01 alone; series.toml branch is release/0.4.1 | grep -n over the spec, prompts, oracles and series.toml for 0.5.0, PR03, pr03, require-sites, nothing-judged and the version placeholder: only the left-out T11a bullet names the flag |
+| FM-10 | Gate commands | `docs/specs/2026-12-06-backlog-railform.md:132` `The build phase runs the gate through` | Gate commands and both prompts now name the CLI `convoy gate --json` or the lab runner | none |
+| FM-11 | Series gate on the base | `docs/specs/2026-12-06-backlog-railform.md:321` `After the pre-mortem fold the series file was cut to two sections` | spec re-committed on the base branch, spec_sha256 re-pinned in series.toml, convoy dry run re-run (see the commit) | none |
+| FM-12 | §2 | `docs/specs/2026-12-06-backlog-railform.md:245` `the heading and the two workflow dates are re-dated` | merge only with every check green, bare merge command, never the admin flag, stop and hand to the owner if protection blocks, re-date before the merge; the same in PR02.md | none |
+| FM-13 | §2 | `docs/specs/2026-12-06-backlog-railform.md:215` `The version is 0.4.1: every entry in the` | version fixed at 0.4.1 (T11a out), oracle requires 0.4.1 and no Added subsection; oracle docstring now says the lock and date checks stay green on the base | grep -n over the spec, prompts, oracles and series.toml for 0.5.0, PR03, pr03, require-sites, nothing-judged and the version placeholder: only the left-out T11a bullet names the flag |
+| FM-14 | §2 | `docs/specs/2026-12-06-backlog-railform.md:228` `both lines of` | item 3 names both lines of the release sentence; oracle-pr02 now requires the tag `v0.4.1` in that sentence and bans the prose `v0.4.0` form | `grep -n "v0.4.0"` over README.md and docs/adopting.md: lines 11, 21, 52, 105, 235; 105 is history and stays |
+| FM-15 | Definition of Done | `docs/specs/2026-12-06-backlog-railform.md:310` `Outside this series: the supervising session records` | DoD line added; Non-goals say the triage tables are the supervising session's | none |
+| FM-16 | §2 | `docs/specs/2026-12-06-backlog-railform.md:246` `rewriting the three commits in place` | re-date by rewriting the three commits in place, a fourth commit never added; the same in PR02.md | `grep -n "re-date"` over the spec and prompts: §2 and PR02.md only, both rewritten |
+| FM-17 | Output artifact(s) | `docs/specs/2026-12-06-backlog-railform.md:20` `quoted owner words and private names` | the owner quote at premortem.md:106 replaced by an English paraphrase, annotated in place, by amending the unpushed round-1 fold commit (7f1c8c8 became 67728da); the header no longer rests on private-refs alone | `git log -p origin/main..HEAD` searched for the quoted words and accented Portuguese: none left; the round-2 file names no owner words |
+| FM-18 | PR ↔ section manifest | `docs/specs/2026-12-06-backlog-railform.md:287` `PR01 is opened and merged by the supervising session` | manifest note with the merge rules and the PR-only CI jobs; preamble and PR01.md name the actor | none |
+| FM-19 | §2 | `docs/specs/2026-12-06-backlog-railform.md:250` `whether the build phase or the owner merged, the supervising session` | the supervising session lays and pushes the tag after any merge; the heading date stays after an owner merge; the same in PR02.md | none |
+| FM-20 | §1 | `docs/specs/2026-12-06-backlog-railform.md:193` `An unborn branch in the main checkout is not such a case` | unborn dropped from the cannot-answer list in §1 and PR01.md; the unborn-main in-repo test asserts exit 0 and the pass verdict only; hook resolution on an unborn branch observed in a scratch clone | `grep -n "unborn"` over the spec, prompts and oracles: §1 and PR01.md only |
+| FM-21 | Series gate on the base | `docs/specs/2026-12-06-backlog-railform.md:326` `Every later` | round-2 file named in Output artifact(s) and committed with this fold on the base branch; spec_sha256 re-pinned and `convoy validate` re-run; the rule stated for every later certification edit | the plan's PR01 file list is the supervising session's to update (named in the hand-back) |
+| FM-22 | §2 | `docs/specs/2026-12-06-backlog-railform.md:258` `every entry that was under` | oracle-pr02 gains a ninth test: every `[Unreleased]` entry at the merge base is in the 0.4.1 section; red on the base (6 failed, 3 passed); in a scratch release, green with the entries moved and red with one dropped while the emptiness test stays green | §2 acceptance and the base-gate row updated |
+| FM-23 | Gate commands | `docs/specs/2026-12-06-backlog-railform.md:122` `folder holds two files, because` | confirmed: `convoy run --help` (0.18.2) lists no PR selector. The series file now declares PR01 alone with `oracle-pr01` on phase `pr01`; a new gate-only `series-release.toml` holds the seven suite checks and both oracles. Deviation from the smallest fix, listed for veto: the gate-only file carries no PR02 entry, because convoy reads a file with `prs`, `[branches]`, `[paths]` or `[review]` as an orchestration series (convoy `interface/cli.py`, `_SERIES_ONLY_TABLES`), which would make it runnable again; its checks carry no phases, so the gate runs all of them when no `--phase` is passed (corrected by FM-27: pass no `--phase`; a tag no check declares is refused, exit 3). PR02 is dispatched by the build phase outside `convoy run`. Both files pinned to this fold and validated | manifest note, base-gate paragraph, PR01.md and PR02.md name the two files; `grep -n "series.toml\|series file"` over the spec and prompts |
+| FM-24 | §2 | `docs/specs/2026-12-06-backlog-railform.md:237` `The pull request is titled` | confirmed: `gh api repos/grimaldost/railform` reports squash, rebase and merge commits all allowed. Release PR titled `release: 0.4.1`; every owner hand-off asks for a merge commit, not a squash or a rebase, with the reason; after an owner merge of PR01 the supervising session resumes and cuts the release, whose day is the day of the cut | the manifest note (PR01) and PR01.md and PR02.md Rules carry the same hand-off |
+| FM-25 | Pre-mortem certification | `docs/specs/2026-12-06-backlog-railform.md:381` `The build plan outside this repository copies` | advisory, outside the spec: the plan is the supervising session's; the spec now says the spec and series files win and the supervising session refreshes the plan after each fold; the current values (9 tests, 6 failed and 3 passed, the new pin, PR01's three pre-mortem files) are handed back | none |
 | FM-26 | Output artifact(s) | `docs/specs/2026-12-06-backlog-railform.premortem.md:106` `in summary:` | the round-1 file now introduces the English list with "in summary:", folded into the unpushed round-1 commit by a fixup rebase (the round-1 and round-2 fold commits got new hashes, still unpushed); the header line says the paraphrase is introduced as a summary | `git log -p origin/main..HEAD` searched for the old phrase: only the round-2 pass's description of the earlier state |
+| FM-27 | Gate commands | `docs/specs/2026-12-06-backlog-railform.md:129` `convoy refuses a phase tag that no check declares` | confirmed: `convoy gate --json --phase pr02 --workspace <spec worktree> <series>/series-release.toml`, run from the convoy source checkout, returned outcome `usage`, exit 3, "phase tag(s) 'pr02' appear on no check (declared: none)". Gate commands now says to pass no `--phase`; the series-release.toml comment and the FM-23 ledger row are corrected (C1) | `grep -rn -- "--phase"` over the spec, both series files and the prompts: `--phase pr01` (valid, oracle-pr01 declares it), the two "no `--phase`" comments, and the round-1 history in the FM-3 and FM-23 rows, both now marked superseded |
+| FM-28 | Pre-mortem certification | `docs/specs/2026-12-06-backlog-railform.md:360` `C2 lies outside this repository` | confirmed by reading the plan: it still says `--phase pr02`, 8 tests, 5 failed and 3 passed, pin db3e4c33…, and lists only the round-1 pre-mortem file. Not edited here: the plan is the supervising session's (C2); the refreshed values are handed back with this fold | none in this repository |
+| FM-29 | PR ↔ section manifest | `docs/specs/2026-12-06-backlog-railform.md:276` `the supervising session then removes the` | confirmed: oracle-pr01 in series-release.toml has no phase and is red on the base. The manifest note and the series-release.toml comment now say that, if PR01 is dropped, the supervising session removes oracle-pr01 from that file and re-validates it before gating PR02 (C3) | series.toml read again: oracle-pr01 there is scoped to `pr01` and needs no change |
+| FM-30 | PR ↔ section manifest | `docs/specs/2026-12-06-backlog-railform.md:280` `Before pushing PR01, the supervising session runs` | confirmed in convoy's `_commit_subject` (headless driver): the sweep subject is `<PR id>: <prompt's first line>` or `<PR id>-fix-N: ...`. Advisory folded: the manifest note adds the commit-range check, a subject-only reword and a gate re-run before the push; PR01.md Rules ask for a clean tree | PR02 is built outside `convoy run`, so no sweep applies to it |
+| FM-31 | Gate commands | `docs/specs/2026-12-06-backlog-railform.md:130` `The supervising session runs that gate after the PR02 agent stops` | advisory folded: Gate commands names the supervising session as the actor of the release gate; PR02.md drops the series-release.toml sentence and tells the agent to run only the repository gate list and not to read the series folder | PR01.md carried the same invitation to run convoy's gate; reworded the same way (convoy judges the branch when the agent stops); series.toml comment names the supervising session |
 
 ### Series review
 
-- **Series reviewer:** `pre-mortem-review` agent, blind, round 3 (the same pass read the series file, prompts and oracles)
-- **Series verdict:** NEEDS-REVISION
-- **Series artifact:** docs/specs/2026-12-06-backlog-railform.premortem-r3.md
+- **Series reviewer:** `pre-mortem-review` agent, blind, round 4 (the same pass read both series files, the prompts and the oracles)
+- **Series verdict:** CONDITIONAL-CERTIFY
+- **Series artifact:** docs/specs/2026-12-06-backlog-railform.premortem-r4.md
