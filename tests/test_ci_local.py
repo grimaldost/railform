@@ -168,6 +168,7 @@ def test_a_clean_repository_passes_with_every_call_in_order(
     # What is not run has its own line, in the workflow's place.
     marks = [line.split(': ')[1] for line in lines if line.startswith(('ran: ', 'not run: '))]
     assert [mark for mark in marks if not mark.startswith('railform ')] == [
+        'the check that railform-sha is a full commit',
         "the type's pipeline",
         'the hygiene hooks over the changed files',
         'zizmor',

@@ -1,7 +1,7 @@
 """The verb `railform ci-local --base REF`: run here the checks CI will run on the pull request.
 
 `STEPS` follows the reusable workflow `.github/workflows/python-ci.yml`, in its order: every
-`railform` call it makes, with the words of the run here or why there is none, and the three
+`railform` call it makes, with the words of the run here or why there is none, and the four
 things it runs that are no `railform` command. `tests/test_ci_local.py` compares the calls with
 the workflow's, so the table cannot fall behind it.
 
@@ -47,6 +47,10 @@ class Step:
 
 
 STEPS = (
+    Step(
+        name='the check that railform-sha is a full commit',
+        note="it judges the input of the workflow's caller",
+    ),
     Step(('frame', '--check'), ('frame', '--check')),
     Step(('frame', '--github-output'), note='it only writes the outputs of the job'),
     Step(('private-refs',), ('private-refs',)),

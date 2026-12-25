@@ -892,9 +892,9 @@ that crashes counts as failed, as `internal-error`. Only this verdict line reach
 `RAILFORM_LEDGER`.
 
 It does not run everything CI runs, and prints a `not run:` line for each part left out:
-`frame --github-output`, `pr-text`, the type's pipeline, the hygiene hooks over the changed files
-and zizmor. `private-refs --diff` runs without `--event`, so the pull request's title and body are
-not read.
+the check that `railform-sha` is a full commit, `frame --github-output`, `pr-text`, the type's
+pipeline, the hygiene hooks over the changed files and zizmor. `private-refs --diff` runs without
+`--event`, so the pull request's title and body are not read.
 
 ## The hook manifest
 
