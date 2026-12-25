@@ -19,8 +19,7 @@ What is checked:
 - A combination of flags the command rejects: the verb's own parser refuses it (`frame --check
   --json`), or `RUN_LEVEL_CONFLICTS` lists it, and a test runs each listed combination through
   the command so that the table cannot go stale.
-- Step 4 of the guide lists every `railform` command the jobs of `python-ci.yml` run, read from
-  the workflow, with the flags it passes.
+- Step 4 of the guide runs `railform ci-local` after it fetches the base.
 
 Flags of other commands (`uvx --from`, `git`, `gh`) are not checked: they come before the
 `railform <verb>` they run, or in a line with none. A placeholder (`railform <verb>`) is skipped.
@@ -40,7 +39,6 @@ from railform import cli
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / 'docs' / 'adopting.md'
 README = ROOT / 'README.md'
-WORKFLOW = ROOT / '.github' / 'workflows' / 'python-ci.yml'
 
 TOP_LEVEL_FLAGS = frozenset({'--version', '-h', '--help'})
 
@@ -76,11 +74,6 @@ _SEPARATORS = re.compile(r'&&|\|\||[|;]')
 # Where the flags of a command written in plain prose stop.
 _PROSE_END = re.compile(r'&&|\|\||[|;,:()]|\.(?=\s|$)')
 _LINK = re.compile(r'\[[^\]\n]*\]\(([^)\s]+)\)')
-# A `railform <verb> ...` call in a `run:` line of the reusable workflow.
-_WORKFLOW_CALL = re.compile(
-    r'railform@\$RAILFORM_SHA"[ \t]+railform[ \t]+(?P<verb>[a-z][a-z0-9-]*)(?P<rest>[^\n]*)'
-)
-
 Found: TypeAlias = tuple[set[str], set[str], list[str]]
 
 
@@ -223,16 +216,6 @@ def _section(text: str, number: int) -> str:
     return match.group(0)
 
 
-def _workflow_calls() -> list[tuple[str, frozenset[str]]]:
-    """Each `railform <verb>` the jobs of the reusable workflow run, with the flags it passes;
-    `frame --github-output` writes the job outputs and is no check for a person to run."""
-    calls = [
-        (match.group('verb'), frozenset(_flags_in(match.group('rest'))))
-        for match in _WORKFLOW_CALL.finditer(WORKFLOW.read_text(encoding='utf-8'))
-    ]
-    return [(verb, flags) for verb, flags in calls if '--github-output' not in flags]
-
-
 def test_the_guide_names_only_verbs_and_flags_the_command_has() -> None:
     _, _, problems = check_guide(_guide_text())
     assert problems == []
@@ -335,32 +318,12 @@ def test_each_run_level_conflict_is_refused_by_the_command(
     assert fragment in capsys.readouterr().err
 
 
-def test_step_4_lists_every_command_the_workflow_runs() -> None:
-    calls = _workflow_calls()
-    assert {verb for verb, _ in calls} >= {
-        'frame',
-        'private-refs',
-        'commit-range',
-        'pr-text',
-        'branch-name',
-        'changelog-gate',
-        'version-sites',
-        'hooks-check',
-        'adopt',
-    }
-    assert ('version-sites', frozenset({'--base'})) in calls
-    words = [line.split() for line in _code_pieces(_section(_guide_text(), 4))[0]]
-    listed = [
-        (line[1], frozenset(_flags_in(' '.join(line[2:]))))
-        for line in words
-        if len(line) > 1 and line[0] == 'railform'
-    ]
-    missing = [
-        f'railform {verb} {" ".join(sorted(flags))}'.strip()
-        for verb, flags in calls
-        if not any(name == verb and flags <= given for name, given in listed)
-    ]
-    assert missing == [], 'step 4 does not list them, so a pull request fails what it never ran'
+def test_step_4_names_ci_local_after_the_fetch_of_its_base() -> None:
+    # The table of `ci-local` is compared with the workflow in `tests/test_ci_local.py`, so the
+    # guide names the verb and lists none of the commands it runs.
+    lines, _, _ = _code_pieces(_section(_guide_text(), 4))
+    run = lines.index('railform ci-local --base origin/main')
+    assert lines.index('git fetch origin') < run
 
 
 def _words(text: str) -> str:

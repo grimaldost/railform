@@ -5,6 +5,14 @@ All notable changes to this project are recorded here, in the
 
 ## [Unreleased]
 
+### Added
+
+- `railform ci-local --base <ref>` runs, in one command, the `railform` checks that the reusable CI
+  workflow runs on a pull request, each even when an earlier one failed, and prints what it does
+  not run: the check of the input `railform-sha`, the job outputs, `pr-text`, the pull request's
+  title and body, the type's pipeline, the hygiene hooks and zizmor. A test holds its list of calls
+  to the workflow's.
+
 ### Changed
 
 - The package builds with uv 0.13: the build backend's range is `uv_build>=0.12.19,<0.14`. A uv
