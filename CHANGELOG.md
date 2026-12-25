@@ -5,6 +5,11 @@ All notable changes to this project are recorded here, in the
 
 ## [Unreleased]
 
+### Changed
+
+- The package builds with uv 0.13: the build backend's range is `uv_build>=0.12.19,<0.14`. A uv
+  above the old range built it with a warning.
+
 ### Fixed
 
 - `railform arm` in a linked worktree no longer ends in an internal error when the main checkout's
