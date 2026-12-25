@@ -5,6 +5,11 @@ All notable changes to this project are recorded here, in the
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
+Moving to this release asks nothing of an adopter beyond the pin: no key, wrapper or workflow input
+changes.
+
 ### Added
 
 - `railform ci-local --base <ref>` runs, in one command, the `railform` checks that the reusable CI
