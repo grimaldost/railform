@@ -212,8 +212,9 @@ railform ci-local --base origin/main
 `ci-local` runs the `railform` commands of the shared workflow, in its order, each whatever the
 earlier ones found, and prints a `ran:` line with the result of each, followed by that check's
 findings. It prints a `not run:` line for what it leaves to CI, so a pass here is not a pass of CI:
-`frame --github-output` (it only writes the job outputs), `pr-text` and the title and body half of
-`private-refs` (below), the type's pipeline, the hygiene hooks over the changed files, and zizmor.
+the check that `railform-sha` is a full commit, `frame --github-output` (it only writes the job
+outputs), `pr-text` (below), the type's pipeline, the hygiene hooks over the changed files, and
+zizmor. `private-refs` does not read the title and body here (below).
 
 Its `changelog-gate` is the `changelog` job: every commit of the range that touches a watched path
 needs a line added to the record file it is charged to, or the trailer `Changelog: none (<reason>)`
