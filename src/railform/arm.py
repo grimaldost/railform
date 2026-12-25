@@ -70,6 +70,8 @@ def run(args: argparse.Namespace) -> Verdict:
     findings = (f'core.hooksPath is now {directory}',)
     try:
         warning = missing_hooks_warning(root, directory)
-    except GitError:  # the configuration is written: a probe that cannot answer adds nothing
+    # The configuration is written: a probe that cannot answer adds nothing. OSError is a folder
+    # this user may not read.
+    except (GitError, OSError):
         warning = None
     return Verdict.ok(VERB, (*findings, warning) if warning else findings)

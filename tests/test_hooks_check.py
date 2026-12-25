@@ -523,6 +523,9 @@ def test_the_repository_itself_is_not_a_hooks_directory(
     assert check(capsys)[:2] == (2, 'railform-verdict: hooks-check fail usage')
 
 
+IDENTITY = ('-c', 'user.name=alice', '-c', 'user.email=alice@example.com')
+
+
 def test_arm_in_a_git_worktree_arms_the_main_clone(
     scratch_repo: Path,
     tmp_path_factory: pytest.TempPathFactory,
@@ -530,8 +533,7 @@ def test_arm_in_a_git_worktree_arms_the_main_clone(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     put_all(scratch_repo)
-    identity = ('-c', 'user.name=alice', '-c', 'user.email=alice@example.com')
-    git(scratch_repo, *identity, 'commit', '-qm', 'x')
+    git(scratch_repo, *IDENTITY, 'commit', '-qm', 'x')
     linked = tmp_path_factory.mktemp('linked') / 'tree'
     git(scratch_repo, 'worktree', 'add', '-q', '--detach', str(linked))
     monkeypatch.chdir(linked)
@@ -539,9 +541,6 @@ def test_arm_in_a_git_worktree_arms_the_main_clone(
     assert check(capsys, '--armed')[:2] == (0, 'railform-verdict: hooks-check pass ok')
     monkeypatch.chdir(scratch_repo)
     assert check(capsys, '--armed')[:2] == (0, 'railform-verdict: hooks-check pass ok')
-
-
-IDENTITY = ('-c', 'user.name=alice', '-c', 'user.email=alice@example.com')
 
 
 def linked_worktree(
@@ -608,6 +607,30 @@ def test_arm_in_a_linked_worktree_is_silent_when_the_main_checkout_has_an_untrac
     assert 'warning' not in out
 
 
+def test_arm_in_a_linked_worktree_arms_when_the_main_checkout_cannot_be_read(
+    scratch_repo: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # `is_dir` raises on a folder this user may not read, and by then core.hooksPath is written:
+    # a probe that cannot answer adds no warning, and arm says it armed, because it did.
+    linked = linked_worktree(scratch_repo, tmp_path_factory, main_has_hooks=False)
+    monkeypatch.chdir(linked)
+    real = Path.is_dir
+
+    def denied(self: Path, *args: object, **kwargs: object) -> bool:
+        if self.name == '.githooks' and self.parent.samefile(scratch_repo):
+            raise PermissionError(13, 'Permission denied', str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, 'is_dir', denied)
+    code, line, out = check(capsys, verb='arm')
+    assert (code, line) == (0, 'railform-verdict: arm pass ok')
+    assert 'warning' not in out
+    assert config_value(scratch_repo) == '.githooks'
+
+
 def test_arm_in_the_main_checkout_is_silent_without_a_hooks_directory(
     scratch_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -641,8 +664,7 @@ def test_armed_in_a_linked_worktree_says_to_arm_from_the_main_checkout(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     put_all(scratch_repo)
-    identity = ('-c', 'user.name=alice', '-c', 'user.email=alice@example.com')
-    git(scratch_repo, *identity, 'commit', '-qm', 'x')
+    git(scratch_repo, *IDENTITY, 'commit', '-qm', 'x')
     linked = tmp_path_factory.mktemp('linked') / 'tree'
     git(scratch_repo, 'worktree', 'add', '-q', '--detach', str(linked))
     monkeypatch.chdir(linked)
