@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -613,21 +614,27 @@ def test_arm_in_a_linked_worktree_arms_when_the_main_checkout_cannot_be_read(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # `is_dir` raises on a folder this user may not read, and by then core.hooksPath is written:
-    # a probe that cannot answer adds no warning, and arm says it armed, because it did.
+    # A folder this user may not read is not a missing one, and by the time of the probe
+    # core.hooksPath is written: arm adds no warning, and says it armed, because it did. The
+    # denial is injected in `os.stat`, below pathlib: `Path.is_dir` raises it up to Python 3.13
+    # and answers False from 3.14 on.
     linked = linked_worktree(scratch_repo, tmp_path_factory, main_has_hooks=False)
     monkeypatch.chdir(linked)
-    real = Path.is_dir
+    real = os.stat
+    asked: list[str] = []
 
-    def denied(self: Path, *args: object, **kwargs: object) -> bool:
-        if self.name == '.githooks' and self.parent.samefile(scratch_repo):
-            raise PermissionError(13, 'Permission denied', str(self))
-        return real(self, *args, **kwargs)
+    def denied(path: int | str | os.PathLike[str], **kwargs: Any) -> os.stat_result:
+        if not isinstance(path, int) and Path(path).name == '.githooks':
+            if os.path.samestat(real(Path(path).parent), real(scratch_repo)):
+                asked.append(os.fspath(path))
+                raise PermissionError(13, 'Permission denied', os.fspath(path))
+        return real(path, **kwargs)
 
-    monkeypatch.setattr(Path, 'is_dir', denied)
+    monkeypatch.setattr(os, 'stat', denied)
     code, line, out = check(capsys, verb='arm')
     assert (code, line) == (0, 'railform-verdict: arm pass ok')
     assert 'warning' not in out
+    assert asked, 'the probe never met the denial'
     assert config_value(scratch_repo) == '.githooks'
 
 

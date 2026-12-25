@@ -14,8 +14,8 @@ All notable changes to this project are recorded here, in the
 
 - `railform arm` in a linked worktree no longer ends in an internal error when the main checkout's
   hooks directory may not be read. `core.hooksPath` was already written by then, so the verb
-  reported a failure after arming; now it arms and adds no warning, as for any probe that cannot
-  answer.
+  reported a failure after arming. On Python 3.14 it warned instead that the directory was missing,
+  which it could not know. Now it arms and adds no warning, as for any probe that cannot answer.
 
 ## [0.4.1] - 2026-12-07
 

@@ -9,6 +9,7 @@ the main checkout at a hooks directory it may not have; `arm` says so in a warni
 
 from __future__ import annotations
 
+import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -48,8 +49,15 @@ def missing_hooks_warning(root: Path, directory: str) -> str | None:
     if not is_linked_worktree(root):
         return None
     main = main_checkout(root)
-    if main is None or (main / directory).is_dir():
+    if main is None:
         return None
+    # `stat`, because from Python 3.14 `Path.is_dir` answers False for a folder this user may not
+    # read. Only a missing one is missing; any other error is the caller's.
+    try:
+        if stat.S_ISDIR((main / directory).stat().st_mode):
+            return None
+    except (FileNotFoundError, NotADirectoryError):
+        pass
     return (
         f'warning: the main checkout has no {directory} directory, so git runs no hook there'
         ' until the adoption is merged'
