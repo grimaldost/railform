@@ -201,30 +201,28 @@ with `hooks.large_file_kb` instead, and adopt writes that line. A second
 marked one still runs. Both `adopt` and `adopt --check` refuse a top-level `files:` or `exclude:`
 that drops a hook wrapper or the commit message file (`adopt --check` reports it as `drift`).
 
-Before opening the pull request, run the checks that CI will run on it. Every check the jobs of the
-shared workflow run is in this step (`frame --github-output` only writes the job outputs), with the
-history of `origin/main` fetched:
+Before opening the pull request, run the checks that CI will run on it, with the history of
+`origin/main` fetched:
 
 ```
-railform hooks-check
-railform private-refs
-railform version-sites
-railform private-refs --diff origin/main...HEAD
-railform commit-range origin/main...HEAD
-railform branch-name
-railform changelog-gate origin/main...HEAD
-railform version-sites --base origin/main
+git fetch origin
+railform ci-local --base origin/main
 ```
 
-The second `private-refs` reads the branch's commit messages as well as the files it changes. The
-`changelog-gate` line is the `changelog` job: every commit of the range that touches a watched path
+`ci-local` runs the `railform` commands of the shared workflow, in its order, each whatever the
+earlier ones found, and prints a `ran:` line with the result of each, followed by that check's
+findings. It prints a `not run:` line for what it leaves to CI, so a pass here is not a pass of CI:
+`frame --github-output` (it only writes the job outputs), `pr-text` and the title and body half of
+`private-refs` (below), the type's pipeline, the hygiene hooks over the changed files, and zizmor.
+
+Its `changelog-gate` is the `changelog` job: every commit of the range that touches a watched path
 needs a line added to the record file it is charged to, or the trailer `Changelog: none (<reason>)`
 (`changelog.trailer`). A `Changelog: none (<reason>)` trailer declares its own commit only, so
 each commit of the range that needs one carries its own. In a marketplace with a changelog per
 plugin, a plugin's README is charged to that plugin's changelog, because it sits under the plugin's
-prefix, and a README edit in a plugin needs a line in that plugin's `CHANGELOG.md`. The
-`version-sites --base` line reads `version.sites` from the frame of the merge base (see "Changing
-the frame after adoption").
+prefix, and a README edit in a plugin needs a line in that plugin's `CHANGELOG.md`. Its
+`version-sites --base` reads `version.sites` from the frame of the merge base (see "Changing the
+frame after adoption").
 
 Two commands of the `commit-lane` job read the title and body of the pull request, which exist
 only once it is open: `pr-text` judges them for attribution, and `private-refs --event` adds them

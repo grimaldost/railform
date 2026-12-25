@@ -39,6 +39,7 @@ VERBS = (
     'changelog-gate',
     'version-sites',
     'release-check',
+    'ci-local',
 )
 
 LEDGER_ENV = 'RAILFORM_LEDGER'

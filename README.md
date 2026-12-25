@@ -881,6 +881,21 @@ railform itself calls the workflow by local path, `./.github/workflows/python-ci
 (`github.event.pull_request.head.sha || github.sha`) as `railform-sha`; its pre-commit entry is
 `repo: local`, running `uv run --frozen railform <verb>`.
 
+## The local run of CI's checks
+
+`railform ci-local --base origin/main` runs, over the clone, the `railform` commands the jobs of
+the reusable workflow run on a pull request, in the workflow's order. Fetch the base first; a
+`--base` that is no commit of the clone is a usage error (exit 2) before any check runs. Every
+check runs even when an earlier one failed, each under a `ran:` line with its status and code,
+followed by its own findings. The verdict is `pass ok`, or `fail check-failed` (exit 1); a check
+that crashes counts as failed, as `internal-error`. Only this verdict line reaches
+`RAILFORM_LEDGER`.
+
+It does not run everything CI runs, and prints a `not run:` line for each part left out:
+`frame --github-output`, `pr-text`, the type's pipeline, the hygiene hooks over the changed files
+and zizmor. `private-refs --diff` runs without `--event`, so the pull request's title and body are
+not read.
+
 ## The hook manifest
 
 `.pre-commit-hooks.yaml` declares four hooks, each with `language: python` and
